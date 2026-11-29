@@ -166,8 +166,11 @@ typedef struct OSystem {
     /* The CRTC-flip equivalent: show `which` as a `rows`-row field.  `rows`
      * is the current screen's scan-out height (the original's 192 for mode X
      * and 200 for mode 13h, scaled by the view factor; the wide level's own
-     * frame is its whole page - see video_set_field).  The backend sizes its
-     * texture from it and rebuilds it only when the value changes. */
+     * frame is its whole page, see video_set_field).  The backend sizes its
+     * texture from it and rebuilds it only when the value changes: it presents
+     * the field inside the standard 200-row box (4:3 by default, or the field's
+     * own height when the backend disables aspect correction), a shorter field
+     * centred with black borders so every mode keeps the same pixel aspect. */
     void (*videoPresent)(int32_t which, uint32_t rows);
     void (*videoSetPalette)(const uint8_t *p6, uint32_t first, uint32_t n);
     /* The viewport the front end was asked for: VIEWPORT_CLASSIC is the

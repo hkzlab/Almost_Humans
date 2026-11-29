@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Common Changelog](https://common-changelog.org),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.2.0 - unreleased
+
+_Add options to SDL3 port to handle aspect ratio correction and scaling, also avoid stretching 192 rows graphics mode to 240 before padding_
+
+### Added
+
+- (SDL3) `--aspect on|off` turns the CRT's 4:3 correction off, presenting the field at square pixels (a 320x200 screen is no longer stretched); mode X stays centred inside the standard 200-row box
+- (SDL3) `--scale fit|integer` restricts the picture to whole-pixel scales (`integer`), or grows it as large as the window allows (`fit`, the default)
+
+### Changed
+
+- (SDL3) Adjust window height to follow the aspect ratio correction
+- (SDL3) Mode X graphics are now padded to 200 rows before being stretched for aspect ratio correction
+
 ## 1.1.0 - 22/11/2026
 
 _PC-speaker level music now resolves the shipped tunes, plus fixes in tune selection for cutscenes._

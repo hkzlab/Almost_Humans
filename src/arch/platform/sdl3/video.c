@@ -2,7 +2,10 @@
  *
  * Indexed 320x200 (mode 13h) or 320x192 (mode X) through a palette LUT into
  * a 4:3 picture that is letterboxed and centred in a resizable window; the
- * loop is paced by the tick gate, not vsync.
+ * shorter mode-X field is centred inside that picture (black borders) so it
+ * keeps mode 13h's pixel aspect.  --aspect off makes the picture square
+ * pixels (no vertical stretch) and --scale integer keeps whole-pixel scales.
+ * The loop is paced by the tick gate, not vsync.
  * Port-only: it replaces the VGA/CRTC services the original programs directly.
  * Deviation: D-04 (flat pages; the mode-X model is core-side).
  */
@@ -19,6 +22,8 @@
 static VideoMode _vid_mode = (VideoMode)-1;   // the core's last mode set
 static ViewportMode _vid_viewport =
     VIEWPORT_CLASSIC; // the view the core was asked for
+static int _vid_aspect = 1; // 4:3 correction on (the original's tall pixels)
+static int _vid_integer;    // whole-pixel scales only in the fit
 
 static SDL_Window *_win;
 static SDL_Renderer *_ren;
@@ -28,11 +33,16 @@ static int32_t _tex_rows = VIDEO_SCREEN_H; // the texture's height = the field
 static uint8_t _pages[2][VIDEO_PAGE_BYTES];
 static uint32_t _lut[256]; // the palette LUT, 6-bit expanded
 
-#define WINDOW_DEFAULT_WIDTH  960
-#define WINDOW_DEFAULT_HEIGHT 720
+/* The default window is the picture's own width at 3x (or 1.5x in wide mode);
+ * the height follows the same ratio through _vid_box_rows(), so the first
+ * frame has no bars (960x720 with aspect correction, 960x600 without). */
+#define WINDOW_DEFAULT_WIDTH 960
 
-/* The adjusted picture is 320x240 (scaled: 640x480): the 4:3 box the field is
- * stretched into.  VGA 320x200 and 320x192 pixels are ~1.2 tall
+/* The adjusted picture is 320x240 (scaled: 640x480): the 4:3 box the standard
+ * 200-row field is stretched into.  VGA pixels are ~1.2 tall, so a shorter
+ * field (mode X's 192 rows) is centred in that box with black borders instead
+ * of being stretched by a different factor.  --aspect off uses the standard
+ * field's own height as the box instead, so the pixels stay square.
  */
 #define VID_ADJUSTED_H 240
 
@@ -48,6 +58,10 @@ void sdl3_video_set_viewport(ViewportMode mode)
 
 ViewportMode sdl3_video_viewport_mode(void) { return _vid_viewport; }
 
+void sdl3_video_set_aspect(int on) { _vid_aspect = on != 0; }
+
+void sdl3_video_set_integer_scale(int on) { _vid_integer = on != 0; }
+
 /** @brief The viewport's pixel factor: 1 in classic mode, 2 in wide mode. */
 static int32_t _vid_factor(void)
 { return _vid_viewport == VIEWPORT_WIDE ? 2 : 1; }
@@ -58,6 +72,14 @@ static int32_t _vid_factor(void)
  */
 static int32_t _field_w(void)
 { return (int32_t)VIDEO_SCREEN_W * _vid_factor(); }
+
+/** @brief The picture box's rows at factor 1: 240 (4:3) or 200 (square).
+ *
+ * @return the box height in logical rows
+ */
+static int32_t _vid_box_rows(void)
+{ return _vid_aspect ? VID_ADJUSTED_H : (int32_t)VIDEO_SCREEN_H; }
+
 #if defined(HUMANSRE_TEST_PROBES)
 /* Test probe (HUMANSRE_TEST_PROBES): HUMANSRE_RATE_PROBE also reports the
  * present rate.  Never part of a release build. */
@@ -101,9 +123,15 @@ static void _vid_make_texture(int32_t w, int32_t rows)
  */
 static void _vid_init_video(void)
 {
-    if (!SDL_CreateWindowAndRenderer(
-            HUMANSRE_PROJECT_TITLE, WINDOW_DEFAULT_WIDTH, WINDOW_DEFAULT_HEIGHT,
-            SDL_WINDOW_RESIZABLE, &_win, &_ren))
+    /* the window is the picture's own ratio at the default width, so the very
+     * first frame is the picture alone: 960x720 with aspect correction, or
+     * 960x600 when it is off */
+    const int32_t win_h =
+        WINDOW_DEFAULT_WIDTH * _vid_box_rows() / (int32_t)VIDEO_SCREEN_W;
+
+    if (!SDL_CreateWindowAndRenderer(HUMANSRE_PROJECT_TITLE,
+                                     WINDOW_DEFAULT_WIDTH, win_h,
+                                     SDL_WINDOW_RESIZABLE, &_win, &_ren))
         SDL_Log("window: %s", SDL_GetError());
     else SDL_Log("video: %s renderer", SDL_GetRendererName(_ren));
 
@@ -162,18 +190,37 @@ static void _vid_present(int32_t which, int32_t rows)
     SDL_UpdateTexture(_tex, NULL, argb, (int)((uint32_t)w * 4u));
     SDL_RenderClear(_ren);
 
-    /* Fit the 4:3 picture into whatever window size the user picked: as large
-     * as fits, centred, black bars on the free axis.  Scaling the destination
+    /* Fit the picture into whatever window size the user picked: as large as
+     * fits, centred, black bars on the free axis.  Scaling the destination
      * rect (not drawing at native size) keeps the source pixel grid intact for
-     * PIXELART sampling; the draw is in pixels, so no render scale is set. */
-    const int32_t vh = VID_ADJUSTED_H * _vid_factor();
+     * PIXELART sampling; the draw is in pixels, so no render scale is set.
+     * The box is the standard 200-row field: a shorter field (mode X's 192)
+     * keeps the box's scale and is centred in it, the clear supplying the
+     * black borders, so both modes present the same pixel aspect.  The box is
+     * 4:3 by default; with aspect correction off it is the standard field's
+     * own height, so 320x200 stays square and is not stretched. */
+    const int32_t std = (int32_t)VIDEO_SCREEN_H * _vid_factor();
+    const int32_t vh = _vid_box_rows() * _vid_factor();
 
     float scale = (float)outW / (float)w;
     if (scale * (float)vh > (float)outH) scale = (float)outH / (float)vh;
+    /* --scale integer: whole device pixels only.  A window too small for one
+     * keeps the fractional scale so the picture does not vanish. */
+    if (_vid_integer && scale >= 1.0f) scale = (float)(int32_t)scale;
     const float dw = (float)w * scale;
-    const float dh = (float)vh * scale;
-    const SDL_FRect dst = { ((float)outW - dw) / 2.0f,
-                            ((float)outH - dh) / 2.0f, dw, dh };
+    /* a taller field cannot come from the core (the contract's 192/200 rows,
+     * doubled); the clamp only keeps one from drawing outside the box */
+    const float dh =
+        (float)vh * scale * (float)(rows < std ? rows : std) / (float)std;
+    float dx = ((float)outW - dw) / 2.0f;
+    float dy = ((float)outH - dh) / 2.0f;
+
+    /* whole-pixel scales also get whole-pixel placement */
+    if (_vid_integer) {
+        dx = (float)(int32_t)dx;
+        dy = (float)(int32_t)dy;
+    }
+    const SDL_FRect dst = { dx, dy, dw, dh };
     SDL_RenderTexture(_ren, _tex, NULL, &dst);
     SDL_RenderPresent(_ren);
 #if defined(HUMANSRE_TEST_PROBES)
@@ -193,9 +240,10 @@ static void _vid_present(int32_t which, int32_t rows)
             /* Scene playback presents from its own loops too, so this can
              * exceed the tick rate: it is not the loop rate. */
             SDL_Log("present rate: %.2f Hz (videoPresent calls), mean %.2f ms, "
-                    "worst %.2f ms, output %dx%d",
+                    "worst %.2f ms, output %dx%d, field %dx%d, "
+                    "picture %.0fx%.0f scale %.2f",
                     (double)frames / s, (double)total / (double)frames / 1e6,
-                    (double)worst / 1e6, outW, outH);
+                    (double)worst / 1e6, outW, outH, w, rows, dw, dh, scale);
             frames = 0;
             total = 0;
             worst = 0;

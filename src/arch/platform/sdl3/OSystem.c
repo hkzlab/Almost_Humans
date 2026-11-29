@@ -2,7 +2,7 @@
  *
  * Port-only: it implements the OSystem the arch layer owns and runs the
  * core's game_main.  Arguments: the resource directory, --audio, --mt32-roms,
- * --view and --version.
+ * --view, --aspect, --scale and --version.
  */
 #include "arch_mem.h"
 #include "fs/posix/fs_posix.h"
@@ -81,6 +81,8 @@ typedef struct CliOptions {
     const char *audio; // --audio driver name, NULL = AdLib
     const char *roms; // --mt32-roms directory, NULL = unset
     ViewportMode viewport; // --view: classic framing or the doubled viewport
+    int aspect; // --aspect: 4:3 correction (default) or square pixels
+    int integer; // --scale: free fit (default) or whole-pixel scales only
 } CliOptions;
 
 /* _parse_args's outcome. */
@@ -111,6 +113,8 @@ static CliParseResult _parse_args(int argc, char **argv, CliOptions *opts)
     /* the original's framing unless --view wide, even in a build that carries
      * the wide path */
     opts->viewport = VIEWPORT_CLASSIC;
+    opts->aspect = 1; // the original's tall pixels unless --aspect off
+    opts->integer = 0; // as large as fits unless --scale integer
 
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-v") == 0) {
@@ -140,6 +144,32 @@ static CliParseResult _parse_args(int argc, char **argv, CliOptions *opts)
                 fprintf(stderr, "unknown view '%s' (classic|wide)\n", argv[i]);
                 return CLI_PARSE_ERROR;
             }
+        } else if (strcmp(argv[i], "--aspect") == 0) {
+            if (++i >= argc) {
+                fprintf(stderr, "--aspect needs on or off\n");
+                return CLI_PARSE_ERROR;
+            }
+            if (strcmp(argv[i], "on") == 0) {
+                opts->aspect = 1;
+            } else if (strcmp(argv[i], "off") == 0) {
+                opts->aspect = 0;
+            } else {
+                fprintf(stderr, "unknown aspect '%s' (on|off)\n", argv[i]);
+                return CLI_PARSE_ERROR;
+            }
+        } else if (strcmp(argv[i], "--scale") == 0) {
+            if (++i >= argc) {
+                fprintf(stderr, "--scale needs fit or integer\n");
+                return CLI_PARSE_ERROR;
+            }
+            if (strcmp(argv[i], "fit") == 0) {
+                opts->integer = 0;
+            } else if (strcmp(argv[i], "integer") == 0) {
+                opts->integer = 1;
+            } else {
+                fprintf(stderr, "unknown scale '%s' (fit|integer)\n", argv[i]);
+                return CLI_PARSE_ERROR;
+            }
         } else if (strcmp(argv[i], "--mt32-roms") == 0) {
             if (++i >= argc) {
                 fprintf(stderr, "--mt32-roms needs a directory\n");
@@ -157,7 +187,8 @@ static CliParseResult _parse_args(int argc, char **argv, CliOptions *opts)
     if (!opts->path) {
         fprintf(stderr,
                 "USAGE: %s [--audio %s] [--mt32-roms <dir>] "
-                "[--view classic|wide] "
+                "[--view classic|wide] [--aspect on|off] "
+                "[--scale fit|integer] "
                 "[--version] /path/to/HUMANS/volumes\n",
                 argv[0], AVAILABLE_AUDIO_DRIVERS);
         return CLI_PARSE_ERROR;
@@ -215,7 +246,8 @@ static int32_t _select_audio(const CliOptions *opts)
  * @brief The SDL3 executable: run the core with the SDL backend.
  *
  * Usage: humans-sdl3 [--audio adlib|beeper|mt32] [--mt32-roms <dir>]
- *                    [--view classic|wide] [--version] <path-to-game-resources>
+ *                    [--view classic|wide] [--aspect on|off]
+ *                    [--scale fit|integer] [--version] <path-to-game-resources>
  * The path is chdir'd into so the filesystem module finds the volume files
  * (HUMANS.000/001/002).  --audio selects the resident driver (the launcher's
  * [0x5AFE]); AdLib is the default, `--audio beeper` is the PC speaker,
@@ -223,6 +255,10 @@ static int32_t _select_audio(const CliOptions *opts)
  * directory holding its ROM images (mandatory for mt32).  --view selects the
  * level viewport: `classic` (the default) is the original's 320x200 framing,
  * `wide` doubles it (the level shows the whole map, the bar keeps its size).
+ * --aspect `on` (the default) applies the CRT's 4:3 correction; `off` presents
+ * the field at square pixels, so 320x200 is not stretched.  --scale `fit` (the
+ * default) grows the picture as large as the window allows; `integer` uses
+ * whole-pixel scales only.
  *
  * @param argc the argument count
  * @param argv the argument vector
@@ -244,6 +280,10 @@ int main(int argc, char **argv)
     if (opts.viewport == VIEWPORT_WIDE)
         printf("view: wide (level viewport doubled) *EXPERIMENTAL*\n");
     sdl3_video_set_viewport(opts.viewport);
+    sdl3_video_set_aspect(opts.aspect);
+    sdl3_video_set_integer_scale(opts.integer);
+    if (!opts.aspect) printf("aspect: 1:1 pixels\n");
+    if (opts.integer) printf("scale: whole pixels only\n");
     opts.roms = _roms_absolute(opts.roms, roms, sizeof(roms));
 
     if (_select_audio(&opts) != 0) return 1;

@@ -44,7 +44,8 @@ You can use any language provided in the GOG's CD version: they should all be su
 
 ```
 humans-sdl3 [--audio adlib|beeper|mt32] [--mt32-roms <dir>]
-            [--view classic|wide] [--version] <volume-dir>
+            [--view classic|wide] [--aspect on|off]
+            [--scale fit|integer] [--version] <volume-dir>
 ```
 
 | option                 | meaning                                      |
@@ -53,12 +54,16 @@ humans-sdl3 [--audio adlib|beeper|mt32] [--mt32-roms <dir>]
 | `--audio <driver>`     | `adlib` (default), `beeper` or `mt32`        |
 | `--mt32-roms <dir>`    | ROM images for `--audio mt32`                |
 | `--view classic\|wide` | level framing: `classic` (default) or `wide` |
+| `--aspect on\|off`     | `on` (default) 4:3; `off` = square pixels    |
+| `--scale fit\|integer` | `fit` (default) or whole-pixel `integer`     |
 | `--version`, `-v`      | print the version and exit                   |
 
 - `--audio mt32` needs libmt32emu and `--mt32-roms`; a build without
   libmt32emu accepts only `adlib` and `beeper`.
 - `--mt32-roms` relative or absolute path to the MT32 roms.
 - `--view wide` experimental mode that [doubles the level viewport](pics/almost_humans_wide_mode.png), making the level fully visible (a build configured with `-DHUMANSRE_VIEWPORT_WIDE=OFF` rejects it).
+- `--aspect off` disables the CRT's 4:3 correction: a 320x200 screen is presented at square pixels (not stretched), the window opens at 960x600 (the picture's own ratio) instead of 960x720, and mode X keeps its 192-row field centred inside the standard 200-row box with black borders.
+- `--scale integer` uses whole-pixel scale factors only, so every source pixel is the same size and the picture sits on whole pixels; the picture can be smaller than a free `fit` (at the default 960x720 window, classic is 3x and wide is 1x). A window too small for 1x keeps the fractional scale.
 
 Note that the PC speaker driver was not available as a configuration option for the original game, and most tunes were not wired correctly (when forced to use it, the original game would exit to DOS at the first level, detecting a missing tune). I've nonetheless fixed it and added it as a curiosity. It will make your ears bleed.
 
@@ -139,7 +144,6 @@ Choose the ones from the language you're interested in: they should all be suppo
 
 - [Test all levels](tested_levels.md)
 - Improve extended viewport mode (background graphics?)
-- Additional video modes (e.g. no aspect ratio correction)
 - Controller support
 - Refactor the video plane model (see core's [video.c](src/core/video.c)) to remove the static 256KiB used to model video planes and decide who owns the logic around it
 

@@ -36,6 +36,26 @@ void sdl3_video_set_viewport(ViewportMode mode);
 ViewportMode sdl3_video_viewport_mode(void);
 
 /**
+ * @brief Select aspect ratio correction (the default) or square pixels.
+ *
+ * With correction on the picture is the 4:3 box (320x240 logical); off makes
+ * it the standard field itself (320x200), so 320x200 is presented unstretched.
+ * Called by main() before game_main.
+ *
+ * @param on nonzero for 4:3 correction, zero for square pixels
+ */
+void sdl3_video_set_aspect(int on);
+
+/**
+ * @brief Restrict the fit to whole-pixel scales (0, the default, fits freely).
+ *
+ * Called by main() before game_main.
+ *
+ * @param on nonzero for integer scales only
+ */
+void sdl3_video_set_integer_scale(int on);
+
+/**
  * @brief Accessor: one of the two display pages.
  *
  * @param which the page selector
