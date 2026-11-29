@@ -13,7 +13,7 @@ Playthrough status for the 160 levels, in level order.
 | 3            | GET A LIFE     |   ✅   |  1.1.0  |   Hkz  |  wide mode |
 | 4            | CARLOS         |   ✅   |  1.1.0  |   Hkz  |  wide mode |
 | 5            | HOWIE          |   ✅   |  1.1.0  |   Hkz  |  wide mode |
-| 6            | MOOBLE         |        |         |        |       |
+| 6            | MOOBLE         |   ✅   | *1.2.0  |   Hkz  |  wide mode |
 | 7            | CSL            |        |         |        |       |
 | 8            | THE HUMBLE ONE |        |         |        |       |
 | 9            | PIXIE          |        |         |        |       |
