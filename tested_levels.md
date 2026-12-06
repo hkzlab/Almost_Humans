@@ -15,7 +15,7 @@ Playthrough status for the 160 levels, in level order.
 | 5            | HOWIE          |   ✅   |  1.1.0  |   Hkz  |  wide mode |
 | 6            | MOOBLE         |   ✅   | *1.2.0  |   Hkz  |  wide mode |
 | 7            | CSL            |   ✅   | *1.2.0  |   Hkz  |  wide mode |
-| 8            | THE HUMBLE ONE |        |         |        |       |
+| 8            | THE HUMBLE ONE |   ✅   |  1.2.0  |   Hkz  |  wide mode |
 | 9            | PIXIE          |        |         |        |       |
 | 10           | MILESTONE      |        |         |        |       |
 | 11           | WAR WAR WAR    |        |         |        |       |
