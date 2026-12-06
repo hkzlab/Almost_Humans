@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Common Changelog](https://common-changelog.org),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.2.0 - unreleased
+## 1.2.0 - 06/12/2026
 
 _Add options to SDL3 port to handle aspect ratio correction and scaling, also avoid stretching 192 rows graphics mode to 240 before padding_
 
