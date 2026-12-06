@@ -6,6 +6,8 @@ Playthrough status for the 160 levels, in level order.
 
 **Version:** the tested build (`humans-sdl3 --version`).
 
+Note that a version prefixed with an asterisk means the version was unreleased at time of testing.
+
 | Level number | Level code     | Result | Version | Tester | Notes      |
 | ------------ | -------------- | ------ | ------- | ------ | ---------- |
 | 1            | DARWIN         |   ✅   |  1.0.0  |   Hkz  |  wide mode |
